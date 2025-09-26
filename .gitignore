@@ -1,0 +1,41 @@
+# Python
+*.pyc
+__pycache__/
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+.env
+env.bak/
+venv.bak/
+# Django
+*.log
+*.sqlite3
+*.db
+*.db-journal
+media/
+staticfiles/
+static/
+.DS_Store
+*.pot
+*.py[cod]
+*.egg-info/
+.eggs/
+MANIFEST
+
+# IDE and editor specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# Operating System files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.qodo
