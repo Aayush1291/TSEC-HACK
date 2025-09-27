@@ -1,12 +1,12 @@
 from ...db_connection import db
 from dotenv import load_dotenv
-import datetime
 from pyaadhaar.decode import AadhaarSecureQr
 from bson import ObjectId # Make sure to import ObjectId if not already present
 import json
-import datetime
 import requests
 import hashlib
+import uuid
+from datetime import datetime
 donor_collection = db['donor']
 admin_collection = db['admin_users']
 event_collection = db['blood_donation_events']
@@ -14,6 +14,7 @@ agencies_collection = db['agency']
 hospital_collection = db['hospital']
 registration_collection = db['registrations']
 organ_donation_collection = db['organ_donations']
+donation_record_collection = db['donation_records']
 load_dotenv()
 
 def status_check():
@@ -151,7 +152,7 @@ def donor_aadhaar_verify(entered_data, aadhaar_qr_data):
                 "pincode": int(decoded.get("pincode")),
             },
             "reference_id": decoded.get("referenceid"),
-            "verified_at": datetime.datetime.utcnow(),
+            "verified_at": datetime.utcnow(),
             "is_verified": True,
             "geo_location": geo_location
         }
@@ -190,6 +191,18 @@ def auth_admin_login(email, password):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
+def serialize_doc(doc):
+    if isinstance(doc, list):
+        return [serialize_doc(item) for item in doc]
+    elif isinstance(doc, dict):
+        return {k: serialize_doc(v) for k, v in doc.items()}
+    elif isinstance(doc, ObjectId):
+        return str(doc)
+    elif isinstance(doc, datetime):
+        return doc.isoformat()
+    else:
+        return doc
+
 def auth_hospital_login(email, password):
     try:
         hospital = hospital_collection.find_one({"email": email})
@@ -199,7 +212,7 @@ def auth_hospital_login(email, password):
         hashed_password = hashlib.sha256(password.encode()).hexdigest()
         if hospital.get("password") != hashed_password:
             return {"success": False, "message": "Invalid email or password"}
-        hospital['_id'] = str(hospital['_id'])  # Convert ObjectId to string for JSON serialization
+        hospital = serialize_doc(hospital)  # Convert ObjectId to string for JSON serialization
         return {"success": True, "message": "Login successful", "hospital": hospital, "role": "hospital"}
     except Exception as e:
         return {"success": False, "error": str(e)}
@@ -237,9 +250,10 @@ def get_all_agencies():
     except Exception as e:
         return {"success": False, "error": str(e)}
     
-def get_donor_profile(donor_id):
+def get_donor_profile(data):
     try:
-        donor = donor_collection.find_one({"_id": ObjectId(donor_id)})
+        donor_phone = data.get("donor_phone")
+        donor = donor_collection.find_one({"phone": donor_phone})
         if not donor:
             return {"success": False, "message": "Donor not found"}
         donor['_id'] = str(donor['_id'])  # Convert ObjectId to string for JSON serialization
@@ -247,9 +261,9 @@ def get_donor_profile(donor_id):
     except Exception as e:
         return {"success": False, "error": str(e)}
     
-def get_nearby_events(donor_id, max_distance_km=10):
+def get_nearby_events(donor_phone, max_distance_km=10):
     try:
-        donor = donor_collection.find_one({"_id": ObjectId(donor_id)})
+        donor = donor_collection.find_one({"phone": donor_phone})
         if not donor:
             return {"success": False, "message": "Donor not found"}
         
@@ -277,9 +291,9 @@ def get_nearby_events(donor_id, max_distance_km=10):
     except Exception as e:
         return {"success": False, "error": str(e)}
 
-def register_donor_event(donor_id, event_id):
+def register_donor_event(donor_phone, event_id):
     try:
-        donor = donor_collection.find_one({"_id": ObjectId(donor_id)})
+        donor = donor_collection.find_one({"phone": donor_phone})
         if not donor:
             return {"success": False, "message": "Donor not found"}
         
@@ -288,20 +302,20 @@ def register_donor_event(donor_id, event_id):
             return {"success": False, "message": "Event not found"}
         
         # Check if already registered
-        if registration_collection.find_one({"donor_id": ObjectId(donor_id), "event_id": ObjectId(event_id)}):
+        if registration_collection.find_one({"donor_id": donor["_id"], "event_id": ObjectId(event_id)}):
             return {"success": False, "message": "Donor already registered for this event"}
         
         registration = {
-            "donor_id": ObjectId(donor_id),
+            "donor_id": donor["_id"],
             "event_id": ObjectId(event_id),
-            "registered_at": datetime.datetime.utcnow()
+            "registered_at": datetime.utcnow()
         }
         registration_collection.insert_one(registration)
         
         return {"success": True, "message": "Donor registered for event successfully"}
     except Exception as e:
         return {"success": False, "error": str(e)}
-    
+ 
 def get_donor_donation_history(donor_id):
     try:
         donor = donor_collection.find_one({"_id": ObjectId(donor_id)})
@@ -319,13 +333,13 @@ def get_donor_donation_history(donor_id):
     except Exception as e:
         return {"success": False, "error": str(e)}
     
-def get_all_registered_events(donor_id):
+def get_all_registered_events(donor_phone):
     try:
-        donor = donor_collection.find_one({"_id": ObjectId(donor_id)})
+        donor = donor_collection.find_one({"phone": donor_phone})
         if not donor:
             return {"success": False, "message": "Donor not found"}
         
-        registrations = list(registration_collection.find({"donor_id": ObjectId(donor_id)}))
+        registrations = list(registration_collection.find({"donor_id": donor["_id"]}))
         event_ids = [reg['event_id'] for reg in registrations]
         
         events = list(event_collection.find({"_id": {"$in": event_ids}}))
@@ -346,10 +360,162 @@ def apply_organ_donate(data):
         organ_donation = {
             "donor_id": ObjectId(donor_id),
             "organs": data.get("organs"),
-            "applied_at": datetime.datetime.utcnow()
+            "applied_at": datetime.utcnow()
         }
         organ_donation_collection.insert_one(organ_donation)
         
         return {"success": True, "message": "Organ donation application submitted successfully"}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+def donor_get_all_offers():
+    try:
+        all_hospitals = list(hospital_collection.find())
+        all_offers = []
+
+        for hospital in all_hospitals:
+            hospital_offers = hospital.get("offers", [])
+            for offer in hospital_offers:
+                # Include hospital info with each offer
+                offer_data = {
+                    "offer_id": str(offer.get("id", "")),
+                    "title": offer.get("title"),
+                    "description": offer.get("description"),
+                    "cost": offer.get("cost"),
+                    "created_at": offer.get("created_at"),
+                    "hospital_id": str(hospital.get("_id")),
+                    "hospital_name": hospital.get("name"),
+                    "hospital_phone": hospital.get("phone")
+                }
+                all_offers.append(offer_data)
+
+        return {"success": True, "offers": all_offers}
+
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+def get_donor_blood_donate_history(donor_phone):
+    try:
+        if not donor_phone:
+            return {"success": False, "message": "Missing required field: donor_phone"}
+
+        records = list(donation_record_collection.find({"donor_phone": donor_phone}).sort("donation_time", -1))
+        for record in records:
+            record["_id"] = str(record["_id"])  # Convert ObjectId to string for JSON serialization
+            if isinstance(record.get("donation_time"), datetime):
+                record["donation_time"] = record["donation_time"].isoformat()
+            if isinstance(record.get("created_at"), datetime):
+                record["created_at"] = record["created_at"].isoformat()
+
+        return {
+            "success": True,
+            "records": records
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+def donor_apply_redeem_offer(donor_phone, hospital_id, offer_id):
+    try:
+        if not donor_phone or not hospital_id or not offer_id:
+            return {"success": False, "message": "Missing required fields"}
+
+        # Find hospital
+        hospital = hospital_collection.find_one({"_id": ObjectId(hospital_id)})
+        if not hospital:
+            return {"success": False, "message": "Hospital not found"}
+
+        # Find offer in hospital's offers
+        offer = next((offer for offer in hospital.get("offers", []) if str(offer.get("id")) == str(offer_id)), None)
+        if not offer:
+            return {"success": False, "message": "Offer not found"}
+
+        # Find donor
+        donor = donor_collection.find_one({"phone": donor_phone})
+        if not donor:
+            return {"success": False, "message": "Donor not found"}
+
+        donor_points = donor.get("points", 0)
+        offer_cost = int(offer.get("cost", 0))
+
+        # Check donor points
+        if donor_points < offer_cost:
+            return {"success": False, "message": "Not enough points to redeem this offer"}
+
+        # Check if donor already redeemed this offer
+        if "redeemed_offers" in hospital:
+            for redeemed in hospital["redeemed_offers"]:
+                if redeemed["donor_phone"] == donor_phone and str(redeemed["offer_id"]) == str(offer_id):
+                    return {"success": False, "message": "Offer already redeemed by this donor"}
+
+        # Deduct points from donor
+        new_points = donor_points - offer_cost
+        donor_collection.update_one(
+            {"_id": donor["_id"]},
+            {"$set": {"points": new_points}}
+        )
+
+        # Generate unique redeem_id
+        redeem_id = str(uuid.uuid4())
+
+        # Create redemption record
+        redeem_record = {
+            "redeem_id": redeem_id,
+            "donor_phone": donor_phone,
+            "offer_id": offer.get("id"),
+            "title": offer.get("title"),
+            "description": offer.get("description"),
+            "cost": offer_cost,
+            "redeemed_at": datetime.utcnow()
+        }
+
+        # Add record into hospital
+        hospital_collection.update_one(
+            {"_id": ObjectId(hospital_id)},
+            {"$push": {"redeemed_offers": redeem_record}}
+        )
+
+        # Add record into donor
+        donor_collection.update_one(
+            {"_id": donor["_id"]},
+            {"$push": {"redeemed_offers": redeem_record}}
+        )
+
+        return {
+            "success": True,
+            "message": "Offer redeemed successfully",
+            "remaining_points": new_points,
+            "redeem_record": redeem_record
+        }
+
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+def get_donor_redeemed_offers(donor_phone):
+    try:
+        if not donor_phone:
+            return {"success": False, "message": "Missing required field: donor_phone"}
+
+        all_hospitals = list(hospital_collection.find())
+        redeemed_offers = []
+
+        for hospital in all_hospitals:
+            hospital_redeemed = hospital.get("redeemed_offers", [])
+            for redeemed in hospital_redeemed:
+                if redeemed.get("donor_phone") == donor_phone:
+                    offer_data = {
+                        "offer_id": str(redeemed.get("offer_id", "")),
+                        "title": redeemed.get("title"),
+                        "description": redeemed.get("description"),
+                        "cost": redeemed.get("cost"),
+                        "redeemed_at": redeemed.get("redeemed_at").isoformat() if isinstance(redeemed.get("redeemed_at"), datetime) else redeemed.get("redeemed_at"),
+                        "hospital_id": str(hospital.get("_id")),
+                        "hospital_name": hospital.get("name"),
+                        "hospital_phone": hospital.get("phone")
+                    }
+                    redeemed_offers.append(offer_data)
+
+        return {"success": True, "redeemed_offers": redeemed_offers}
+
     except Exception as e:
         return {"success": False, "error": str(e)}

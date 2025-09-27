@@ -104,6 +104,8 @@ export interface AIActivity {
 
 interface AppContextType {
   user: User | null;
+  setIsAuthenticated: (isAuthenticated: boolean) => void; // Add this to interface
+  setUser: (user: User | null) => void; // Added setUser to the interface
   users: User[];
   requests: DonationRequest[];
   inventory: Inventory[];
@@ -112,7 +114,6 @@ interface AppContextType {
   participations: DonorParticipation[];
   isAuthenticated: boolean;
   notifications: Array<{ id: string; message: string; type: 'info' | 'success' | 'warning' | 'emergency'; timestamp: Date }>;
-  
   login: (email: string, password: string, role: UserRole) => Promise<boolean>;
   logout: () => void;
   register: (userData: Partial<User>) => Promise<boolean>;
@@ -305,7 +306,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, []);
 
   const login = async (email: string, password: string, role: UserRole): Promise<boolean> => {
-    // Simulate authentication
+    // Simulate authentication with mock users
     const foundUser = users.find(u => u.email === email && u.role === role);
     if (foundUser) {
       setUser(foundUser);
@@ -332,8 +333,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...userData
     };
     
+    setUsers(prev => [...prev, newUser]);
     setUser(newUser);
     setIsAuthenticated(true);
+    localStorage.setItem('auth', JSON.stringify({ userId: newUser.id, role: newUser.role }));
     return true;
   };
 
@@ -514,6 +517,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   return (
     <AppContext.Provider value={{
       user,
+      setUser,
+      setIsAuthenticated, // Include setUser in the context value
       users,
       requests,
       inventory,

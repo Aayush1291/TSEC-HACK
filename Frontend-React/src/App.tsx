@@ -14,16 +14,20 @@ import BloodBankDashboard from "@/components/dashboard/BloodBankDashboard";
 import AdminDashboard from "@/components/dashboard/AdminDashboard";
 import Navbar from "@/components/layout/Navbar";
 import NotFound from "./pages/NotFound";
+import AgencyRequestForm from '@/components/dashboard/AgencyRequestForm';
+import HospitalRequestForm from './components/dashboard/HospitalRequestForm';
+import NeedAnOrgan from './components/dashboard/NeedAnOrgan';
+import AddAnOrgan from './components/dashboard/AddAnOrgan';
+import ViewOffersPage from './components/dashboard/ViewOffers';
 
 const queryClient = new QueryClient();
 
 const AppContent = () => {
   const { isAuthenticated, user } = useApp();
 
-  const getDashboardComponent = () => {
-    if (!isAuthenticated || !user) return null;
-    
-    switch (user.role) {
+  // Helper to get the dashboard component based on role
+  const getDashboardComponent = (role) => {
+    switch (role) {
       case 'donor':
         return <DonorDashboard />;
       case 'hospital':
@@ -33,19 +37,27 @@ const AppContent = () => {
       case 'admin':
         return <AdminDashboard />;
       default:
-        return <Navigate to="/login" />;
+        return <Navigate to="/login" replace />;
     }
   };
 
-  // If authenticated, show dashboard layout with navbar
-  if (isAuthenticated && user) {
+  // If authenticated, show dashboard layout with navbar and role-based routes
+  if (isAuthenticated && user?.role) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
         <Routes>
-          <Route path="/" element={getDashboardComponent()} />
+          <Route path="/" element={getDashboardComponent(user.role)} />
+          
           <Route path="/campaigns" element={<CampaignsPage />} />
-          <Route path="*" element={<Navigate to="/" />} />
+          {user.role === 'hospital' && (
+            <>
+              <Route path="/hospital/addorgan" element={<AddAnOrgan />} />
+              <Route path="/hospital/needanorgan" element={<NeedAnOrgan />} />
+              <Route path="/hospital/view-offers" element={<ViewOffersPage />} />
+            </>
+          )}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
     );
@@ -54,8 +66,11 @@ const AppContent = () => {
   // If not authenticated, show public routes
   return (
     <Routes>
-      <Route path="/" element={<Index />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/index" element={<Index />} />
+      <Route path="/request/agency" element={<AgencyRequestForm />} />
+      <Route path="/request/hospital" element={<HospitalRequestForm />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

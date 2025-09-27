@@ -212,10 +212,10 @@ class DonorLoginView(APIView):
             return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         
 class DonorGetProfileView(APIView):
-    def get(self, request):
+    def post(self, request):
         try:
-            email = request.query_params.get("email")
-            result = auth_handlers.get_donor_profile(email)
+            data = request.data
+            result = auth_handlers.get_donor_profile(data)
             if result.get("success"):
                 return Response(result, status=status.HTTP_200_OK)
             else:
@@ -226,8 +226,8 @@ class DonorGetProfileView(APIView):
 class DonorNearbyEventsView(APIView):
     def post(self, request):
         try:
-            donor_id = request.data.get("donor_id")
-            result = auth_handlers.get_nearby_events(donor_id)
+            donor_phone = request.data.get("donor_phone")
+            result = auth_handlers.get_nearby_events(donor_phone)
             if result.get("success"):
                 return Response(result, status=status.HTTP_200_OK)
             else:
@@ -239,9 +239,9 @@ class DonorRegisterEventView(APIView):
     def post(self, request):
         try:
             data = request.data
-            donor_id = data.get("donor_id")
+            donor_phone = data.get("donor_phone")
             event_id = data.get("event_id")
-            result = auth_handlers.register_donor_event(donor_id, event_id)
+            result = auth_handlers.register_donor_event(donor_phone, event_id)
             if result.get("success"):
                 return Response(result, status=status.HTTP_200_OK)
             else:
@@ -265,8 +265,8 @@ class DonorViewAllRegisteredEvents(APIView):
     def post(self, request):
         try:
             data = request.data
-            donor_id = data.get("donor_id")
-            result = auth_handlers.get_all_registered_events(donor_id)
+            donor_phone = data.get("donor_phone")
+            result = auth_handlers.get_all_registered_events(donor_phone)
             if result.get("success"):
                 return Response(result, status=status.HTTP_200_OK)
             else:
@@ -283,5 +283,277 @@ class ApplyOrganDonateView(APIView):
                 return Response(result, status=status.HTTP_201_CREATED)
             else:
                 return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SetAlertLimitView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.set_alert_limit(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class GetAlertLimitView(APIView):
+    def post(self, request):
+        try:
+            agency_email = request.data.get("agency_email")
+            print(agency_email)
+            result = agency_handlers.get_alert_limit(agency_email)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    
+class AgencyGetAllEventsView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            agency_email = data.get("agency_email")
+            result = agency_handlers.get_agency_events(agency_email)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class CreateAvailableOrganDataView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.create_available_organ_data(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class CreateOrganRequestDataView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.create_organ_request_data(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class AddEventDonationRecordView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.add_event_donation_record(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class GetEventDonationRecordsView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.get_event_donation_records(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class HospitalGetAllOffersView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            hospital_id = data.get("hospital_id")
+            result = agency_handlers.get_all_hospital_offers(hospital_id)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class HospitalCreateOfferView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.create_hospital_offer(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class HospitalRedeemOfferView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.redeem_hospital_offer(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class GetInventoryView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.get_inventory(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class UpdateInventoryView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.update_inventory(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class SendQuickRestockRequestView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.send_quick_restock_request(data)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class DonorApplyRedeemOfferView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            donor_phone = data.get("donor_phone")
+            offer_id = data.get("offer_id")
+            hospital_id = data.get("hospital_id")
+            result = auth_handlers.donor_apply_redeem_offer(donor_phone, hospital_id, offer_id)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class DonorGetAllOffersView(APIView):
+    def get(self, request):
+        try:
+            result = auth_handlers.donor_get_all_offers()
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class SendContractRequestView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.send_contract_request(data)
+            if(result.get("success")):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class SendSOSBloodRequestView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.send_sos_blood_request(data)
+            if(result.get("success")):
+                return Response(result, status=status.HTTP_201_CREATED)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class GetAllSOSBloodRequestsView(APIView):
+    def post(self, request):
+        try:
+            result = agency_handlers.get_all_sos_requests(request.data)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class DispatchBloodView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.dispatch_blood(data)
+            if(result.get("success")):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+class DonorBloodDonateHistoryView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            donor_phone = data.get("donor_phone")
+            result = auth_handlers.get_donor_blood_donate_history(donor_phone)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class GetAllContractRequestsView(APIView):
+    def post(self, request):
+        try:
+            result = agency_handlers.get_all_contract_requests(request.data)
+            return Response(result, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+class UpdateContractRequestStatusView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            result = agency_handlers.update_contract_request_status(data)
+            if(result.get("success")):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        
+class DonorGetRedeemedOffersView(APIView):
+    def post(self, request):
+        try:
+            data = request.data
+            donor_phone = data.get("donor_phone")
+            result = auth_handlers.get_donor_redeemed_offers(donor_phone)
+            if result.get("success"):
+                return Response(result, status=status.HTTP_200_OK)
+            else:
+                return Response(result, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
             return Response({"success": False, "error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
